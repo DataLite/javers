@@ -37,14 +37,14 @@ public class JaversTransactionalJpaDecorator extends JaversTransactionalDecorato
 
 
     @Override
-    @Transactional
+    @Transactional(dontRollbackOn = { Exception.class }) // Do not rollback the transaction, must be handled by tSM
     public Commit commit(String author, Object currentVersion) {
         registerRollbackListener();
         return super.commit(author, currentVersion);
     }
 
     @Override
-    @Transactional
+    @Transactional(dontRollbackOn = { Exception.class }) // Do not rollback the transaction, must be handled by tSM
     public Commit commit(String author, Object currentVersion, Map<String, String> commitProperties) {
         registerRollbackListener();
         return super.commit(author, currentVersion, commitProperties);
