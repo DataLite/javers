@@ -10,6 +10,7 @@ import org.javers.core.diff.DiffFactory;
 import org.javers.core.diff.changetype.ObjectRemoved;
 import org.javers.core.metamodel.object.CdoSnapshot;
 import org.javers.repository.api.SnapshotIdentifier;
+import org.javers.shadow.ShadowFactory;
 
 import java.util.*;
 
@@ -20,10 +21,12 @@ public class SnapshotDiffer {
 
     private final DiffFactory diffFactory;
     private final CoreConfiguration javersCoreConfiguration;
+    private final ShadowFactory shadowFactory;
 
-    public SnapshotDiffer(DiffFactory diffFactory, CoreConfiguration javersCoreConfiguration) {
+    public SnapshotDiffer(DiffFactory diffFactory, CoreConfiguration javersCoreConfiguration, ShadowFactory shadowFactory) {
         this.diffFactory = diffFactory;
         this.javersCoreConfiguration = javersCoreConfiguration;
+        this.shadowFactory = shadowFactory;
     }
 
     /**
@@ -53,19 +56,24 @@ public class SnapshotDiffer {
 
     private List<Change> addInitialChanges(CdoSnapshot initialSnapshot) {
         Diff initialDiff = diffFactory.create(emptySnapshotGraph(), snapshotGraph(initialSnapshot), commitMetadata(initialSnapshot));
+        storeChangeSource(initialDiff.getChanges(), initialSnapshot);
         return initialDiff.getChanges();
     }
 
     private void addTerminalChanges(List<Change> changes, CdoSnapshot terminalSnapshot, CdoSnapshot previousSnapshot) {
-        changes.add(new ObjectRemoved(terminalSnapshot.getGlobalId(), empty(), of(terminalSnapshot.getCommitMetadata())));
+        Change terminalChange = new ObjectRemoved(terminalSnapshot.getGlobalId(), empty(), of(terminalSnapshot.getCommitMetadata()));
+        storeChangeSource(Collections.singletonList(terminalChange), terminalSnapshot);
+        changes.add(terminalChange);
         if (previousSnapshot != null && javersCoreConfiguration.isTerminalChanges()) {
             Diff terminalDiff = diffFactory.create(snapshotGraph(previousSnapshot), snapshotGraph(terminalSnapshot), commitMetadata(terminalSnapshot));
+            storeChangeSource(terminalDiff.getChanges(), terminalSnapshot);
             changes.addAll(terminalDiff.getChanges());
         }
     }
 
     private void addChanges(List<Change> changes, CdoSnapshot previousSnapshot, CdoSnapshot currentSnapshot) {
         Diff diff = diffFactory.create(snapshotGraph(previousSnapshot), snapshotGraph(currentSnapshot), commitMetadata(currentSnapshot));
+        storeChangeSource(diff.getChanges(), currentSnapshot);
         changes.addAll(diff.getChanges());
     }
 
@@ -79,5 +87,9 @@ public class SnapshotDiffer {
 
     private Optional<CommitMetadata> commitMetadata(CdoSnapshot snapshot) {
         return of(snapshot.getCommitMetadata());
+    }
+
+    private void storeChangeSource(List<Change> changes, CdoSnapshot snapshot) {
+        changes.forEach(change -> change.setAffectedCdo(shadowFactory.createShadow(snapshot)));
     }
 }

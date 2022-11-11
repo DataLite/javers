@@ -27,7 +27,7 @@ public class ShadowFactory {
         return new Shadow(rootContext, builder.buildDeepShadow(cdoSnapshot));
     }
 
-    Object createShadow(CdoSnapshot cdoSnapshot) {
+    public Object createShadow(CdoSnapshot cdoSnapshot) {
         return createShadow(cdoSnapshot, cdoSnapshot.getCommitMetadata(), (source, target) -> null).get();
     }
 

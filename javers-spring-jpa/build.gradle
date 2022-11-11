@@ -7,7 +7,7 @@ dependencies {
     api project(':javers-persistence-sql')
 
     implementation "org.hibernate:hibernate-core:$hibernateVersion"
-    springImplementation "org.springframework.data:spring-data-jpa:$springBootVersion"
+    springImplementation "org.springframework.data:spring-data-jpa:$springDataJpaVersion"
 
     testCompile "org.springframework.security:spring-security-core:$springSecurityVersion"
 

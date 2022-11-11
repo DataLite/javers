@@ -16,7 +16,6 @@ import org.javers.spring.auditable.EmptyPropertiesProvider;
 import org.javers.spring.auditable.MockAuthorProvider;
 import org.javers.spring.auditable.SpringSecurityAuthorProvider;
 import org.javers.spring.auditable.aspect.JaversAuditableAspect;
-import org.javers.spring.auditable.aspect.springdatajpa.JaversSpringDataJpaAuditableRepositoryAspect;
 import org.javers.spring.jpa.JpaHibernateConnectionProvider;
 import org.javers.spring.jpa.TransactionalJpaJaversBuilder;
 import org.slf4j.Logger;
@@ -138,15 +137,5 @@ public class JaversSqlAutoConfiguration {
                                                        AuthorProvider authorProvider,
                                                        CommitPropertiesProvider commitPropertiesProvider) {
         return new JaversAuditableAspect(javers, authorProvider, commitPropertiesProvider);
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "javers.springDataAuditableRepositoryAspectEnabled", havingValue = "true", matchIfMissing = true)
-    public JaversSpringDataJpaAuditableRepositoryAspect javersSpringDataAuditableAspect(
-            Javers javers,
-            AuthorProvider authorProvider,
-            CommitPropertiesProvider commitPropertiesProvider
-    ) {
-        return new JaversSpringDataJpaAuditableRepositoryAspect(javers, authorProvider, commitPropertiesProvider);
     }
 }

@@ -10,6 +10,7 @@ import org.javers.core.diff.changetype.ValueChange;
 import org.javers.core.diff.changetype.container.ContainerChange;
 import org.javers.core.diff.changetype.container.ListChange;
 import org.javers.core.diff.changetype.map.MapChange;
+import org.javers.core.metamodel.object.CdoSnapshot;
 import org.javers.core.metamodel.object.GlobalId;
 import org.javers.core.metamodel.object.InstanceId;
 
@@ -96,7 +97,7 @@ public abstract class Change implements Serializable {
 
     public abstract String prettyPrint(PrettyValuePrinter valuePrinter);
 
-    void setAffectedCdo(Object affectedCdo) {
+    public void setAffectedCdo(Object affectedCdo) {
         argumentIsNotNull(affectedCdo);
         conditionFulfilled(this.affectedCdo == null, "affectedCdo already set");
         this.affectedCdo = affectedCdo;
