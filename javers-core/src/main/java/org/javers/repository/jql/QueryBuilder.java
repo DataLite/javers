@@ -494,18 +494,15 @@ public class QueryBuilder {
     }
 
     /**
-     * Only snapshots with a given commit property partially containing a given value.<br/>
-     * Equivalent to SQL clause: WHERE property_value LIKE '%value%'
+     * Only snapshots with a given commit property partially containing a given value, ignoring case.<br/>
+     * Equivalent to SQL clause: WHERE lower(property_value) LIKE lower('%valueFragment%')
      * <br/><br/>
      *
-     * The matching is case insensitive on MongoDB and on most SQL databases.
-     * <br/><br/>
-     *
-     * If this method is called multiple times, <b>all</b> given conditions must match.
+     * If this method is called multiple times -- <b>all</b> given conditions must match.
      */
-    public QueryBuilder withCommitPropertyLike(String name, String value){
-        Validate.argumentsAreNotNull(name, value);
-        queryParamsBuilder.commitPropertyLike(name, value);
+    public QueryBuilder withCommitPropertyLike(String name, String valueFragment){
+        Validate.argumentsAreNotNull(name, valueFragment);
+        queryParamsBuilder.commitPropertyLike(name, valueFragment);
         return this;
     }
 
@@ -619,6 +616,18 @@ public class QueryBuilder {
     public QueryBuilder byAuthor(String author) {
         Validate.argumentIsNotNull(author);
         queryParamsBuilder.author(author);
+        return this;
+    }
+
+    /**
+     * Only snapshots committed by a partially matching author name, ignoring case.
+     * <br/><br/>
+     *
+     * Equivalent to SQL clause: WHERE lower(author) LIKE lower('%authorFragment%')
+     */
+    public QueryBuilder byAuthorLikeIgnoreCase(String authorFragment) {
+        Validate.argumentIsNotNull(authorFragment);
+        queryParamsBuilder.authorLikeIgnoreCase(authorFragment);
         return this;
     }
 

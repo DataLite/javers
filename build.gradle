@@ -131,23 +131,12 @@ subprojects {
                 }
             }
         }
-        repositories {
-            maven {
-                def releasesRepoUrl = "http://zealot:8081/artifactory/libs-releases-local/"
-                def snapshotsRepoUrl = "http://zealot:8081/artifactory/libs-snapshots-local/"
-                url = version.endsWith('SNAPSHOT') ? snapshotsRepoUrl : releasesRepoUrl
-                credentials {
-                    username project.findProperty('nexusUsername') ?: 'zk'
-                    password project.findProperty('nexusPassword') ?: 'oracle'
-                }
-            }
-        }
     }
 
-//    signing {
-//        sign publishing.publications
-//    }
-     //-- eof maven-publish.publish spell --
+    signing {
+        sign publishing.publications
+    }
+    //-- eof maven-publish.publish spell --
 
     test {
         testLogging.exceptionFormat = 'full'
@@ -172,5 +161,5 @@ nexusPublishing {
 }
 
 wrapper() {
-    gradleVersion = '6.8.2'
+    gradleVersion = '7.6'
 }
