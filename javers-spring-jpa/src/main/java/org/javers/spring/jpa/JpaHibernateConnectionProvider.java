@@ -3,9 +3,10 @@ package org.javers.spring.jpa;
 import org.hibernate.engine.spi.SessionImplementor;
 import org.javers.repository.sql.ConnectionProvider;
 
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.sql.Connection;
+import java.sql.SQLException;
 
 /**
  * @author bartosz walacik
@@ -19,8 +20,7 @@ public class JpaHibernateConnectionProvider implements ConnectionProvider{
     public Connection getConnection() {
 
         SessionImplementor session =  entityManager.unwrap(SessionImplementor.class);
-
-        return session.connection();
+        return session.getJdbcCoordinator().getLogicalConnection().getPhysicalConnection();
     }
 
 }

@@ -18,7 +18,7 @@ public class DialectMapper {
         if (hibernateDialect instanceof Oracle8iDialect){
             return DialectName.ORACLE;
         }
-        if (hibernateDialect instanceof PostgreSQL81Dialect){
+        if (hibernateDialect instanceof PostgreSQLDialect || hibernateDialect instanceof PostgreSQL81Dialect){
             return DialectName.POSTGRES;
         }
         if (hibernateDialect instanceof MySQLDialect){
