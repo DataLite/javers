@@ -33,11 +33,11 @@ subprojects {
     apply plugin: 'org.owasp.dependencycheck'
     apply plugin: 'com.adarshr.test-logger'
 
-    sourceCompatibility = 1.8
-    targetCompatibility = 1.8
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
 
     project.group = 'org.javers'
-    project.version = scmVersion.version
+    project.version = '6.8.2.1-DTL'
 
     repositories {
         mavenCentral()
@@ -131,11 +131,23 @@ subprojects {
                 }
             }
         }
+        repositories {
+            maven {
+                def releasesRepoUrl = "http://zealot:8081/artifactory/libs-releases-local/"
+                def snapshotsRepoUrl = "http://zealot:8081/artifactory/libs-snapshots-local/"
+                url = version.endsWith('SNAPSHOT') ? snapshotsRepoUrl : releasesRepoUrl
+                credentials {
+                    username project.findProperty('nexusUsername') ?: 'zk'
+                    password project.findProperty('nexusPassword') ?: 'SET_PASSWORD'
+                }
+                allowInsecureProtocol = true
+            }
+        }
     }
 
-    signing {
-        sign publishing.publications
-    }
+//    signing {
+//        sign publishing.publications
+//    }
     //-- eof maven-publish.publish spell --
 
     test {
