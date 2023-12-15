@@ -1,5 +1,6 @@
 package org.javers.core.metamodel.type;
 
+import java.util.HashSet;
 import org.javers.common.exception.JaversException;
 import org.javers.common.exception.JaversExceptionCode;
 import org.javers.core.metamodel.clazz.PropertiesFilter;
@@ -16,6 +17,7 @@ class ManagedPropertiesFilter {
     private static final Logger logger = LoggerFactory.getLogger(ManagedPropertiesFilter.class);
     private final Set<JaversProperty> includedProperties;
     private final Set<JaversProperty> ignoredProperties;
+    private final Set<String> shallowProperties;
 
     static ManagedPropertiesFilter empty() {
         return new ManagedPropertiesFilter();
@@ -32,23 +34,35 @@ class ManagedPropertiesFilter {
             this.ignoredProperties = filter(allSourceProperties, propertiesFilter.getIgnoredProperties(), baseJavaClass);
             this.ignoredProperties.addAll(allSourceProperties.stream().filter(p -> p.hasTransientAnn()).collect(Collectors.toSet()));
         }
+
+        this.shallowProperties = new HashSet<>(propertiesFilter.getShallowProperties());
     }
 
     private ManagedPropertiesFilter() {
         this.includedProperties = Collections.emptySet();
         this.ignoredProperties = Collections.emptySet();
+        this.shallowProperties = Collections.emptySet();
     }
 
     List<JaversProperty> filterProperties(List<JaversProperty> allProperties){
+        List<JaversProperty> baseListOfProperties;
         if (hasIncludedProperties()) {
-            return new ArrayList<>(includedProperties);
+            baseListOfProperties = new ArrayList<>(includedProperties);
+        } else if (hasIgnoredProperties()) {
+            baseListOfProperties = allProperties.stream().filter(it -> !ignoredProperties.contains(it)).collect(Collectors.toList());
         }
-
-        if (hasIgnoredProperties()) {
-            return allProperties.stream().filter(it -> !ignoredProperties.contains(it)).collect(Collectors.toList());
+        else {
+            baseListOfProperties = allProperties;
         }
+        return applyShallowPropertiesConfiguration(baseListOfProperties);
+    }
 
-        return allProperties;
+    private List<JaversProperty> applyShallowPropertiesConfiguration(List<JaversProperty> allProperties) {
+        return allProperties.stream()
+            .map(it -> shallowProperties.contains(it.getName())
+                    ? it.copyAsShallowReference()
+                    : it)
+            .collect(Collectors.toList());
     }
 
     boolean hasIgnoredProperties() {

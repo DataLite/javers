@@ -11,7 +11,7 @@ import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.Unroll
 
-import javax.persistence.Id
+import jakarta.persistence.Id
 import java.lang.reflect.ParameterizedType
 import java.lang.reflect.Type
 
@@ -279,6 +279,7 @@ class TypeMapperTest extends Specification {
     @Unroll
     def "should ignore all props of subclass when superclass #classType has Included properties definition"(){
         given:
+        def mapper = JaversTestBuilder.javersTestAssembly().typeMapper
         mapper.registerClientsClass(definition)
 
         when:

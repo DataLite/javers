@@ -25,12 +25,12 @@ class JaversMongoStarterTest extends BaseSpecification {
     @Autowired
     AuthorProvider provider
 
-    def "shoudUseDbNameFromMongoStarter"(){
+    def "shoud UseDbNameFromMongoStarter"(){
         expect:
         javers.repository.delegate.mongoSchemaManager.mongo.name == "spring-mongo"
     }
 
-    def "shouldReadConfigurationFromYml"() {
+    def "should ReadConfigurationFromYml"() {
         expect:
         javers.coreConfiguration.listCompareAlgorithm == ListCompareAlgorithm.LEVENSHTEIN_DISTANCE
         javers.coreConfiguration.mappingStyle == MappingStyle.BEAN
@@ -40,7 +40,7 @@ class JaversMongoStarterTest extends BaseSpecification {
         javers.coreConfiguration.commitIdGenerator == CommitIdGenerator.RANDOM
        !javers.coreConfiguration.usePrimitiveDefaults
 
-        javersProperties.typeSafeValues
+        javersProperties.isTypeSafeValues()
         javersProperties.packagesToScan == "org.javers.spring.boot"
         javersProperties.documentDbCompatibilityEnabled == true
        !javersProperties.auditableAspectEnabled
@@ -52,6 +52,9 @@ class JaversMongoStarterTest extends BaseSpecification {
 
         javersProperties.objectAccessHook == "org.javers.spring.boot.mongo.DummyDBRefUnproxyObjectAccessHook"
         javersProperties.snapshotsCacheSize == 100
+        !javersProperties.schemaManagementEnabled
+        javersProperties.snapshotCollectionName == "jv_custom_snapshots"
+        javersProperties.headCollectionName == "jv_custom_head_id"
     }
 
     def "should scan given packages for classes with @TypeName"() {

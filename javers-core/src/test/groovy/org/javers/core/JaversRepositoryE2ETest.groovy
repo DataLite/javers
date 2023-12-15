@@ -10,7 +10,7 @@ import org.javers.core.diff.changetype.ValueChange
 import org.javers.core.diff.changetype.container.ListChange
 import org.javers.core.examples.typeNames.*
 import org.javers.core.metamodel.annotation.TypeName
-import org.javers.core.metamodel.object.InstanceId
+import org.javers.core.metamodel.type.EntityType
 import org.javers.core.model.*
 import org.javers.core.model.SnapshotEntity.DummyEnum
 import org.javers.repository.api.JaversRepository
@@ -22,7 +22,7 @@ import org.junit.rules.ExpectedException
 import spock.lang.Specification
 import spock.lang.Unroll
 
-import javax.persistence.Id
+import jakarta.persistence.Id
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -253,12 +253,12 @@ class JaversRepositoryE2ETest extends Specification {
         where:
         what <<    ["Entity", "Unbounded ValueObject", "Bounded ValueObject"]
         objects << [
-                    (1..5).collect{ new SnapshotEntity(id:1,intProperty: it) }
-                     + new SnapshotEntity(id:2), //noise
-                    (1..5).collect{ new DummyAddress(city: "London${it}")}
-                     + new DummyPoint(1,2), //noise
-                    (1..5).collect{ new SnapshotEntity(id:1,valueObjectRef: new DummyAddress(city: "London${it}")) }
-                     + new SnapshotEntity(id:2,valueObjectRef: new DummyAddress(city: "London1")) //noise
+                    (1..5).collect{ new SnapshotEntity(id:1,intProperty: it) } +
+                     new SnapshotEntity(id:2), //noise
+                    (1..5).collect{ new DummyAddress(city: "London${it}")} +
+                     new DummyPoint(1,2), //noise
+                    (1..5).collect{ new SnapshotEntity(id:1,valueObjectRef: new DummyAddress(city: "London${it}")) } +
+                     new SnapshotEntity(id:2,valueObjectRef: new DummyAddress(city: "London1")) //noise
                    ]
         query   << [byInstanceId(1, SnapshotEntity).limit(3).build(),
                     QueryBuilder.byClass(DummyAddress).limit(3).build(),
@@ -1177,23 +1177,21 @@ class JaversRepositoryE2ETest extends Specification {
         println 'persisted commits ids: ' + snapshots.collect{it -> it.commitId}
     }
 
-    def "should not persist commits with zero snapshots" () {
+    def "should not persist snapshots when nothing is changed" () {
         given:
         def anEntity = new SnapshotEntity(id: 1, intProperty: 100)
 
         when:
         def commit = javers.commit("author", anEntity)
-        def snapshots = javers.findSnapshots(QueryBuilder.byInstanceId(1, SnapshotEntity).build())
 
         then:
-        snapshots.size() == 1
-        repository.getHeadId() == commit.getId()
+        javers.findSnapshots(QueryBuilder.byInstanceId(1, SnapshotEntity).build()).size() == 1
 
         when: "should not be persisted"
         javers.commit("author", anEntity)
 
         then:
-        repository.getHeadId() == commit.getId()
+        javers.findSnapshots(QueryBuilder.byInstanceId(1, SnapshotEntity).build()).size() == 1
     }
 
     def "should use name from @PropertyName in commits and queries"(){
@@ -1235,7 +1233,7 @@ class JaversRepositoryE2ETest extends Specification {
     }
 
     //CASE FOR ISSUE 958
-    def "should query by commitIds with minor numbers (parallel)"() {
+    def "should query in parallel by commitIds with minor numbers"() {
         given: "there are commits with ids 1.0 and 1.01"
         def commitFactory = javers.commitFactory
 

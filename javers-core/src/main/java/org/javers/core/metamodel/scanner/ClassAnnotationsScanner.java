@@ -42,9 +42,6 @@ class ClassAnnotationsScanner {
 
         Optional<String> typeName = annotationNamesProvider.findTypeNameAnnValue(annotations);
 
-        Optional<Class<? extends Annotation>> javersTypeAnnotation =
-                JAVERS_TYPE_ANNOTATIONS.stream().filter(annTypes::contains).findFirst();
-
         boolean hasIgnoreDeclaredProperties = annTypes.contains(IGNORE_DECLARED_PROPERTIES_ANN);
 
         return new ClassAnnotationsScan(typeFromAnnotation(annTypes),

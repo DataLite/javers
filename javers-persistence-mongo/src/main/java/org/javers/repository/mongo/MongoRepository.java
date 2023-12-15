@@ -46,6 +46,7 @@ public class MongoRepository implements JaversRepository, ConfigurationAware {
     private final MapKeyDotReplacer mapKeyDotReplacer = new MapKeyDotReplacer();
     private final LatestSnapshotCache cache;
     private MongoDialect mongoDialect;
+    private final boolean schemaManagementEnabled;
 
     public MongoRepository(MongoDatabase mongo) {
         this(mongo, mongoRepositoryConfiguration().build());
@@ -82,9 +83,12 @@ public class MongoRepository implements JaversRepository, ConfigurationAware {
     public MongoRepository(MongoDatabase mongo, MongoRepositoryConfiguration mongoRepositoryConfiguration) {
         Validate.argumentsAreNotNull(mongo);
         this.mongoDialect = mongoRepositoryConfiguration.getMongoDialect();
-        this.mongoSchemaManager = new MongoSchemaManager(mongo, mongoRepositoryConfiguration.getSnapshotCollectionName());
+        this.mongoSchemaManager = new MongoSchemaManager(
+            mongo, mongoRepositoryConfiguration.getSnapshotCollectionName(),
+            mongoRepositoryConfiguration.getHeadCollectionName());
         int cacheSize = mongoRepositoryConfiguration.getCacheSize();
         this.cache = new LatestSnapshotCache(cacheSize, input -> getLatest(createIdQuery(input)));
+        this.schemaManagementEnabled = mongoRepositoryConfiguration.isSchemaManagementEnabled();
     }
 
     @Override
@@ -167,7 +171,9 @@ public class MongoRepository implements JaversRepository, ConfigurationAware {
 
     @Override
     public void ensureSchema() {
-        mongoSchemaManager.ensureSchema(mongoDialect);
+        if(schemaManagementEnabled) {
+            mongoSchemaManager.ensureSchema(mongoDialect);
+        }
     }
 
     private Bson createIdQuery(GlobalId id) {
@@ -244,6 +250,10 @@ public class MongoRepository implements JaversRepository, ConfigurationAware {
     }
 
     private void persistHeadId(Commit commit, Optional<ClientSession> clientSession) {
+        if (coreConfiguration.getCommitIdGenerator() != CommitIdGenerator.SYNCHRONIZED_SEQUENCE) {
+            return;
+        }
+
         MongoCollection<Document> headIdCollection = headCollection();
 
         Document oldHead = headIdCollection.find().first();

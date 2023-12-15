@@ -1,15 +1,15 @@
 package org.javers.core.model
 
 import org.javers.core.metamodel.annotation.DiffIgnore
+import jakarta.persistence.Id
+import jakarta.persistence.Transient
 import java.time.LocalDateTime
-import javax.persistence.Id
-import javax.persistence.Transient
 
 /**
  * @author bartosz walacik
  */
 class DummyUser extends AbstractDummyUser {
-    public enum Sex {FEMALE, MALE, OCCASIONALLY}
+    enum Sex {FEMALE, MALE, OCCASIONALLY}
 
     transient int someTransientField
 

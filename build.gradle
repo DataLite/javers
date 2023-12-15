@@ -10,13 +10,13 @@ buildscript {
     dependencies {
         classpath 'org.owasp:dependency-check-gradle:3.1.2'
         classpath 'com.adarshr:gradle-test-logger-plugin:2.0.0'
-     }
+    }
 }
 
 plugins {
     id 'pl.allegro.tech.build.axion-release' version '1.10.1'
     id 'io.github.gradle-nexus.publish-plugin' version '1.1.0'
-    id 'com.adarshr.test-logger' version '2.0.0'
+    id 'com.adarshr.test-logger' version '3.2.0'
 }
 
 scmVersion {
@@ -33,27 +33,24 @@ subprojects {
     apply plugin: 'org.owasp.dependencycheck'
     apply plugin: 'com.adarshr.test-logger'
 
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-
     project.group = 'org.javers'
-    project.version = '6.8.2.1-DTL'
+    project.version = scmVersion.version
 
     repositories {
         mavenCentral()
     }
 
     java {
-        registerFeature('spring') {
+        registerFeature('optional') {
             usingSourceSet(sourceSets.main)
         }
     }
 
     dependencies {
         testImplementation "org.spockframework:spock-core:$spockVersion"
-        testImplementation "org.codehaus.groovy:groovy-all:$groovyVersion"
+        testImplementation "org.apache.groovy:groovy-all:$groovyVersion"
         testImplementation 'org.apache.commons:commons-lang3:3.8.1'
-        testImplementation 'ch.qos.logback:logback-classic:1.1.3'
+        testImplementation 'ch.qos.logback:logback-classic:1.4.5'
         testImplementation 'cglib:cglib-nodep:3.2.0'
         testImplementation 'org.objenesis:objenesis:2.1'
         testImplementation 'org.easytesting:fest-assert-core:2.0M10'
@@ -63,12 +60,8 @@ subprojects {
         options.noTimestamp()
     }
 
-    test {
-        useJUnitPlatform()
-
-        testLogging {
-            exceptionFormat = 'full'
-        }
+    tasks.withType(JavaCompile).configureEach {
+        options.compilerArgs << '-parameters'
     }
 
     task example(dependsOn: 'cleanTest') {
@@ -131,28 +124,20 @@ subprojects {
                 }
             }
         }
-        repositories {
-            maven {
-                def releasesRepoUrl = "http://zealot:8081/artifactory/libs-releases-local/"
-                def snapshotsRepoUrl = "http://zealot:8081/artifactory/libs-snapshots-local/"
-                url = version.endsWith('SNAPSHOT') ? snapshotsRepoUrl : releasesRepoUrl
-                credentials {
-                    username project.findProperty('nexusUsername') ?: 'zk'
-                    password project.findProperty('nexusPassword') ?: 'SET_PASSWORD'
-                }
-                allowInsecureProtocol = true
-            }
-        }
     }
 
-//    signing {
-//        sign publishing.publications
-//    }
+    signing {
+        sign publishing.publications
+    }
     //-- eof maven-publish.publish spell --
 
     test {
-        testLogging.exceptionFormat = 'full'
-        testLogging.showStackTraces = true
+        useJUnitPlatform()
+
+        testLogging {
+            showStandardStreams = false
+            exceptionFormat = 'full'
+        }
     }
 }
 
@@ -165,7 +150,7 @@ nexusPublishing {
             password = project.findProperty('nexusPassword') ?: 'secured'
         }
     }
-    //noinspection GroovyAssignabilityCheck
+    // noinspection GroovyAssignabilityCheck
     transitionCheckOptions {
         maxRetries.set(50)
         delayBetween.set(Duration.ofSeconds(5))

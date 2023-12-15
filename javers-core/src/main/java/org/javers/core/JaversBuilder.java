@@ -5,6 +5,8 @@ import com.google.gson.TypeAdapter;
 
 import org.javers.common.date.DateProvider;
 import org.javers.common.date.DefaultDateProvider;
+import org.javers.common.exception.JaversException;
+import org.javers.common.exception.JaversExceptionCode;
 import org.javers.common.validation.Validate;
 import org.javers.core.JaversCoreProperties.PrettyPrintDateFormats;
 import org.javers.core.commit.Commit;
@@ -36,7 +38,6 @@ import org.javers.core.pico.AddOnsModule;
 import org.javers.core.snapshot.SnapshotModule;
 import org.javers.groovysupport.GroovyAddOns;
 import org.javers.guava.GuavaAddOns;
-import org.javers.jodasupport.JodaAddOns;
 import org.javers.mongosupport.MongoLong64JsonDeserializer;
 import org.javers.mongosupport.RequiredMongoSupportPredicate;
 import org.javers.repository.api.ConfigurationAware;
@@ -83,7 +84,6 @@ import static org.javers.common.validation.Validate.argumentsAreNotNull;
  */
 public class JaversBuilder extends AbstractContainerBuilder {
     public static final Logger logger = LoggerFactory.getLogger(JaversBuilder.class);
-
     private final Map<Class, ClientsClassDefinition> clientsClassDefinitions = new LinkedHashMap<>();
 
     private final Map<Class, Function<Object, String>> mappedToStringFunction = new ConcurrentHashMap<>();
@@ -114,9 +114,6 @@ public class JaversBuilder extends AbstractContainerBuilder {
 
         if (isClassPresent("groovy.lang.MetaClass")) {
             conditionalTypesPlugins.add(new GroovyAddOns());
-        }
-        if (isClassPresent("org.joda.time.LocalDate")){
-            conditionalTypesPlugins.add(new JodaAddOns());
         }
         if (isClassPresent("com.google.common.collect.Multimap")) {
             conditionalTypesPlugins.add(new GuavaAddOns());
@@ -169,12 +166,16 @@ public class JaversBuilder extends AbstractContainerBuilder {
 
         bootDateTimeProvider();
 
-        // clases to scan & additionalTypes
-        for (Class c : classesToScan){
-            typeMapper().getJaversType(c);
-        }
+        // classes to scan & additionalTypes
+        classesToScan.forEach(c -> typeMapper().getJaversType(c));
         typeMapper().addPluginTypes(additionalTypes);
 
+        // register core / well known types last
+        typeMapper().registerCoreTypes(coreConfiguration, clientsClassDefinitions.values());
+
+        // client definitions (explicit types) should have the highest priority
+        // if a client would like to register overwrite core types with
+        // different comparators, converters etc.
         mapRegisteredClasses();
 
         bootRepository();
@@ -261,7 +262,12 @@ public class JaversBuilder extends AbstractContainerBuilder {
      */
     public JaversBuilder registerType(ClientsClassDefinition clientsClassDefinition) {
         argumentIsNotNull(clientsClassDefinition);
-        clientsClassDefinitions.put(clientsClassDefinition.getBaseJavaClass(), clientsClassDefinition);
+        clientsClassDefinitions.compute(clientsClassDefinition.getBaseJavaClass(), (baseJavaClass, oldClientsClassDefinition) -> {
+            if (oldClientsClassDefinition != null) {
+                throw new JaversException(JaversExceptionCode.ATTEMPT_TO_OVERWRITE_EXISTING_CLIENT_CLASS_DEFINITION, baseJavaClass.getName());
+            }
+            return clientsClassDefinition;
+        });
         return this;
     }
 
@@ -548,7 +554,9 @@ public class JaversBuilder extends AbstractContainerBuilder {
      */
     public JaversBuilder registerValueTypeAdapter(JsonTypeAdapter typeAdapter) {
         for (Class c : (List<Class>)typeAdapter.getValueTypes()){
-            registerValue(c);
+            if (!clientsClassDefinitions.containsKey(c)) {
+                registerValue(c);
+            }
         }
 
         jsonConverterBuilder().registerJsonTypeAdapter(typeAdapter);
@@ -574,7 +582,9 @@ public class JaversBuilder extends AbstractContainerBuilder {
      * @see TypeAdapter
      */
     public JaversBuilder registerValueGsonTypeAdapter(Class valueType, TypeAdapter nativeAdapter) {
-        registerValue(valueType);
+        if (!clientsClassDefinitions.containsKey(valueType)) {
+            registerValue(valueType);
+        }
         jsonConverterBuilder().registerNativeTypeAdapter(valueType, nativeAdapter);
         return this;
     }
@@ -884,9 +894,7 @@ public class JaversBuilder extends AbstractContainerBuilder {
 
     private void mapRegisteredClasses() {
         TypeMapper typeMapper = typeMapper();
-        for (ClientsClassDefinition def : clientsClassDefinitions.values()) {
-            typeMapper.registerClientsClass(def);
-        }
+        clientsClassDefinitions.values().forEach(def -> typeMapper.registerClientsClass(def));
     }
 
     private TypeMapper typeMapper() {

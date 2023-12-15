@@ -6,15 +6,17 @@ import org.javers.common.exception.JaversException;
 import org.javers.common.exception.JaversExceptionCode;
 import org.javers.common.reflection.ReflectionUtil;
 import org.javers.common.validation.Validate;
-import org.javers.core.CoreConfiguration;
 import org.javers.core.diff.ListCompareAlgorithm;
 import org.javers.core.json.typeadapter.util.UtilTypeCoreAdapters;
+import org.javers.core.metamodel.clazz.ClientsClassDefinition;
 import org.javers.java8support.Java8TypeAdapters;
+import org.slf4j.Logger;
 
 import java.lang.reflect.Type;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static org.javers.common.validation.Validate.argumentsAreNotNull;
 
@@ -22,14 +24,15 @@ import static org.javers.common.validation.Validate.argumentsAreNotNull;
  * thread-safe, mutable state of JaversTypes mapping
  */
 class TypeMapperEngine {
+    static final Logger logger = TypeMapper.logger;
 
     private final Map<String, JaversType> mappedTypes = new ConcurrentHashMap<>();
     private final Map<DuckType, Class> mappedTypeNames = new ConcurrentHashMap<>();
     private final TypeMapperLazy typeMapperlazy;
 
-    TypeMapperEngine(TypeMapperLazy typeMapperlazy, CoreConfiguration javersCoreConfiguration) {
+
+    TypeMapperEngine(TypeMapperLazy typeMapperlazy) {
         this.typeMapperlazy = typeMapperlazy;
-        this.registerCoreTypes(javersCoreConfiguration.getListCompareAlgorithm());
     }
 
     private void putIfAbsent(Type javaType, final JaversType jType) {
@@ -41,57 +44,55 @@ class TypeMapperEngine {
         addFullMapping(javaType, jType);
     }
 
-    private void putWithOverwrite(Type javaType, final JaversType jType) {
-        Validate.argumentsAreNotNull(javaType, jType);
-        addFullMapping(javaType, jType);
-    }
+    void registerCoreTypes(ListCompareAlgorithm listCompareAlgorithm,
+                           Collection<ClientsClassDefinition> classesToSkip){
+        List<JaversType> coreTypes = new ArrayList<>();
+        Set<Class<?>> classesToSkipAsSet = classesToSkip.stream().map(it -> it.getBaseJavaClass())
+                .collect(Collectors.toSet());
 
-    void registerCoreTypes(ListCompareAlgorithm listCompareAlgorithm){
         //primitives & boxes
-        for (Class primitiveOrBox : Primitives.getPrimitiveAndBoxTypes()) {
-            registerCoreType(new PrimitiveType(primitiveOrBox));
-        }
+        Primitives.getPrimitiveAndBoxTypes()
+                .forEach(primitiveOrBox -> coreTypes.add(new PrimitiveType(primitiveOrBox)));
 
-        registerCoreType(new PrimitiveType(Enum.class));
+        coreTypes.add(new PrimitiveType(Enum.class));
 
         //array
-        registerCoreType(new ArrayType(Object[].class, typeMapperlazy));
+        coreTypes.add(new ArrayType(Object[].class, typeMapperlazy));
 
         //well known Value types
-        for (Class valueType : WellKnownValueTypes.getOldGoodValueTypes()) {
-            registerCoreType(new ValueType(valueType));
-        }
+        WellKnownValueTypes.getOldGoodValueTypes()
+                .forEach(valueType-> coreTypes.add(new ValueType(valueType)));
 
         //java util and sql types
-        registerCoreTypes((List) UtilTypeCoreAdapters.valueTypes());
+        coreTypes.addAll(UtilTypeCoreAdapters.valueTypes());
 
         //java time types
-        registerCoreTypes((List) Java8TypeAdapters.valueTypes());
+        coreTypes.addAll(Java8TypeAdapters.valueTypes());
 
         //Collections
-        registerCoreType(new CollectionType(Collection.class, typeMapperlazy));
-        registerCoreType(new SetType(Set.class, typeMapperlazy));
+        coreTypes.add(new CollectionType(Collection.class, typeMapperlazy));
+        coreTypes.add(new SetType(Set.class, typeMapperlazy));
         if (listCompareAlgorithm == ListCompareAlgorithm.AS_SET) {
-            registerCoreType(new ListAsSetType(List.class, typeMapperlazy));
+            coreTypes.add(new ListAsSetType(List.class, typeMapperlazy));
         } else {
-            registerCoreType(new ListType(List.class, typeMapperlazy));
+            coreTypes.add(new ListType(List.class, typeMapperlazy));
         }
-        registerCoreType(new OptionalType(typeMapperlazy));
+        coreTypes.add(new OptionalType(typeMapperlazy));
 
         //& Maps
-        registerCoreType(new MapType(Map.class, typeMapperlazy));
+        coreTypes.add(new MapType(Map.class, typeMapperlazy));
+
+        coreTypes.stream().filter(it -> !classesToSkipAsSet.contains(it.getBaseJavaType()))
+            .forEach(it -> registerCoreType(it));
     }
 
     void registerExplicitType(JaversType javersType) {
-        putWithOverwrite(javersType.getBaseJavaType(), javersType);
+        putIfAbsent(javersType.getBaseJavaType(), javersType);
     }
 
     private void registerCoreType(JaversType jType) {
+        logger.debug("registering coreType: {} -> {} ", jType.getBaseJavaType().getTypeName(), jType.getClass().getSimpleName());
         putIfAbsent(jType.getBaseJavaType(), jType);
-    }
-
-    private void registerCoreTypes(Collection<JaversType> jTypes) {
-        jTypes.forEach(t -> registerCoreType(t));
     }
 
     JaversType computeIfAbsent(Type javaType, Function<Type, JaversType> computeFunction) {
@@ -116,7 +117,10 @@ class TypeMapperEngine {
     private void addFullMapping(Type javaType, JaversType newType){
         Validate.argumentsAreNotNull(javaType, newType);
 
-        mappedTypes.put(javaType.toString(), newType);
+        JaversType existingType = mappedTypes.put(javaType.toString(), newType);
+        if (existingType != null) {
+            throw new JaversException(JaversExceptionCode.ATTEMPT_TO_OVERWRITE_EXISTING_JAVERSTYPE_MAPPING, javaType.toString(), existingType, newType);
+        }
 
         if (newType instanceof ManagedType){
             ManagedType managedType = (ManagedType)newType;

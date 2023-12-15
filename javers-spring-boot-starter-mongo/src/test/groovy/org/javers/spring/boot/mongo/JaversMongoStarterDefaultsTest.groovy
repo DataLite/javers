@@ -38,12 +38,15 @@ class JaversMongoStarterDefaultsTest extends BaseSpecification{
 
         javersProperties.auditableAspectEnabled
         javersProperties.springDataAuditableRepositoryAspectEnabled
-       !javersProperties.typeSafeValues
+       !javersProperties.isTypeSafeValues()
         javersProperties.packagesToScan == ""
        !javersProperties.documentDbCompatibilityEnabled
         javersProperties.objectAccessHook == "org.javers.spring.mongodb.DBRefUnproxyObjectAccessHook"
        !javersProperties.mongodb
         javersProperties.snapshotsCacheSize == 5000
+        javersProperties.schemaManagementEnabled
+        javersProperties.snapshotCollectionName == null
+        javersProperties.headCollectionName == null
     }
 
     def "should connect to Mongo configured in spring.data.mongodb properties"(){

@@ -1,5 +1,7 @@
 package org.javers.core
 
+import org.javers.common.exception.JaversException
+import org.javers.common.exception.JaversExceptionCode
 import org.javers.core.diff.DiffFactory
 import org.javers.core.diff.ListCompareAlgorithm
 import org.javers.core.diff.appenders.SimpleListChangeAppender
@@ -7,6 +9,7 @@ import org.javers.core.diff.appenders.levenshtein.LevenshteinListChangeAppender
 import org.javers.core.examples.typeNames.NewEntityWithTypeAlias
 import org.javers.core.examples.typeNames.NewValueObjectWithTypeAlias
 import org.javers.core.graph.ObjectAccessHook
+import org.javers.core.metamodel.clazz.ValueObjectDefinition
 import org.javers.core.metamodel.scanner.BeanBasedPropertyScanner
 import org.javers.core.metamodel.scanner.FieldBasedPropertyScanner
 import org.javers.core.metamodel.type.EntityType
@@ -16,7 +19,7 @@ import org.javers.core.model.DummyNetworkAddress
 import spock.lang.Specification
 import spock.lang.Unroll
 
-import javax.persistence.Id
+import jakarta.persistence.Id
 
 import static org.fest.assertions.api.Assertions.assertThat
 import static org.javers.core.JaversBuilder.javers
@@ -58,6 +61,18 @@ class JaversBuilderTest extends Specification {
 
         then:
         javers.getTypeMapping(DummyNetworkAddress) instanceof ValueObjectType
+    }
+
+    def "should throw when ClientsClassDefinition is registered twice"() {
+        given:
+        def javersBuilder = javers().registerType(new ValueObjectDefinition(DummyNetworkAddress))
+
+        when:
+        javersBuilder.registerType(new ValueObjectDefinition(DummyNetworkAddress))
+
+        then:
+        def e = thrown(JaversException)
+        e.code == JaversExceptionCode.ATTEMPT_TO_OVERWRITE_EXISTING_CLIENT_CLASS_DEFINITION
     }
 
     def "should create Javers"() {

@@ -7,19 +7,26 @@ import org.javers.core.diff.ListCompareAlgorithm
 import org.javers.core.diff.changetype.*
 import org.javers.core.diff.changetype.container.ListChange
 import org.javers.core.diff.changetype.container.ValueAdded
+import org.javers.core.diff.changetype.map.EntryAdded
+import org.javers.core.diff.changetype.map.MapChange
 import org.javers.core.examples.model.Person
 import org.javers.core.json.DummyPointJsonTypeAdapter
 import org.javers.core.json.DummyPointNativeTypeAdapter
+import org.javers.core.metamodel.annotation.DiffIgnoreProperties
 import org.javers.core.metamodel.annotation.DiffInclude
 import org.javers.core.metamodel.annotation.Id
+import org.javers.core.metamodel.annotation.ShallowReference
 import org.javers.core.metamodel.annotation.TypeName
+import org.javers.core.metamodel.clazz.EntityDefinitionBuilder
 import org.javers.core.metamodel.property.Property
 import org.javers.core.metamodel.type.IgnoredType
+import org.javers.core.metamodel.type.ManagedType
+import org.javers.core.metamodel.type.SetType
 import org.javers.core.metamodel.type.ValueObjectType
 import org.javers.core.model.*
 import spock.lang.Unroll
 
-import javax.persistence.EmbeddedId
+import jakarta.persistence.EmbeddedId
 
 import static GlobalIdTestBuilder.instanceId
 import static org.javers.core.JaversBuilder.javers
@@ -414,6 +421,42 @@ class JaversDiffE2ETest extends AbstractDiffTest {
         javers.getTypeMapping(IgnoredSubType) instanceof IgnoredType
     }
 
+    @DiffIgnoreProperties(["field1", "field2", "getField1", "getField2"])
+    class ClassWithDiffIgnoreProperties {
+        @Id int name
+
+        int field1
+        int field2
+
+        int getField1() {
+            return field1
+        }
+        int getField2() {
+            return field2
+        }
+        int getName() {
+            return name
+        }
+    }
+
+    @Unroll
+    def "should ignore properties listed in @DiffIgnoreProperties in mappingStyle #mappingStyle"(){
+        given:
+        def javers = javers().withMappingStyle(mappingStyle).build()
+
+        def left =  new ClassWithDiffIgnoreProperties("name":1, field1: 1, field2: 1)
+        def right = new ClassWithDiffIgnoreProperties("name":1, field1: 2, field2: 2)
+
+        when:
+        def diff = javers.compare(left, right)
+
+        then:
+        diff.changes.size() == 0
+
+        where:
+        mappingStyle << [ MappingStyle.FIELD, MappingStyle.BEAN]
+    }
+
     class Foo {
         Bar bar
         BarBar barBar
@@ -535,6 +578,11 @@ class JaversDiffE2ETest extends AbstractDiffTest {
         Set<SetValueObject> valueObjects
     }
 
+    class ValueObjectHolderAnnotated {
+        @Id int id
+        @ShallowReference Set<SetValueObject> valueObjects
+    }
+
     def "should follow and deeply compare entities referenced from ValueObjects inside Set"(){
       given:
       def javers = javers().build()
@@ -555,6 +603,133 @@ class JaversDiffE2ETest extends AbstractDiffTest {
       changes[0].affectedGlobalId.value() == SnapshotEntity.getName()+"/1"
       changes[0].left == 5
       changes[0].right == 6
+    }
+
+    def "should map Set field to SetType when entity is not registered"(){
+        given:
+        def javers = javers().build()
+
+        when:
+        ManagedType mapping = javers.getTypeMapping(ValueObjectHolder.class)
+
+        then:
+        mapping.getProperty('valueObjects').getType() instanceof SetType
+    }
+
+    def "should map Set field to SetType when entity is registered"(){
+        given:
+        def javers = javers()
+                .registerEntity(EntityDefinitionBuilder
+                        .entityDefinition(ValueObjectHolder.class)
+                        .withIdPropertyName('id')
+                        .withIncludedProperties(['id', 'valueObjects'])
+                        .build())
+                .build()
+
+        when:
+        ManagedType mapping = javers.getTypeMapping(ValueObjectHolder.class)
+
+        then:
+        mapping.getProperty('valueObjects').getType() instanceof SetType
+    }
+
+    def "should map Set field to SetType when entity is registered and has @ShallowReference"(){
+        given:
+        def javers = javers()
+                .registerEntity(EntityDefinitionBuilder
+                        .entityDefinition(ValueObjectHolderAnnotated)
+                        .withIdPropertyName('id')
+                        .withIncludedProperties(['id', 'valueObjects'])
+                        .build())
+                .build()
+
+        when:
+        ManagedType mapping = javers.getTypeMapping(ValueObjectHolderAnnotated.class)
+
+        then:
+        mapping.getProperty('valueObjects').getType() instanceof SetType
+    }
+
+    def "should map Set field to SetType when entity is registered with shallow properties"(){
+        given:
+        def javers = javers()
+                .registerEntity(EntityDefinitionBuilder
+                        .entityDefinition(ValueObjectHolder.class)
+                        .withIdPropertyName('id')
+                        .withIncludedProperties(['id', 'valueObjects'])
+                        .withShallowProperties(['valueObjects'])
+                        .build())
+                .build()
+
+        when:
+        ManagedType mapping = javers.getTypeMapping(ValueObjectHolder.class)
+
+        then:
+        mapping.getProperty('valueObjects').getType() instanceof SetType
+    }
+
+    class EntityHolder {
+        @Id int id
+        ValueObjectHolder valueObjectHolder
+    }
+
+    def "should use entity definition for entity that is not a shallow reference"(){
+        given:
+        def javers = javers()
+                .registerEntity(EntityDefinitionBuilder
+                        .entityDefinition(EntityHolder.class)
+                        .withIdPropertyName('id')
+                        .withIncludedProperties(['id', 'valueObjectHolder'])
+                        .withTypeName(EntityHolder.simpleName)
+                        .build())
+                .registerEntity(EntityDefinitionBuilder
+                        .entityDefinition(ValueObjectHolder.class)
+                        .withIdPropertyName('id')
+                        .withIncludedProperties(['id', 'valueObjects'])
+                        .withShallowProperties(['valueObjects'])
+                        .withTypeName(ValueObjectHolder.simpleName)
+                        .build())
+                .build()
+
+        when:
+        ManagedType ehMapping = javers.getTypeMapping(EntityHolder.class)
+        ManagedType vohMapping = javers.getTypeMapping(ValueObjectHolder.class)
+
+        then:
+        ehMapping.name == EntityHolder.simpleName
+        ehMapping.properties.findAll { it.shallowReference }.isEmpty()
+        vohMapping.name == ValueObjectHolder.simpleName
+        vohMapping.properties.find { it.shallowReference }?.name == 'valueObjects'
+    }
+
+    def "should use entity definition for entity that is a shallow reference"(){
+        given:
+        def javers = javers()
+                .registerEntity(EntityDefinitionBuilder
+                        .entityDefinition(EntityHolder.class)
+                        .withIdPropertyName('id')
+                        .withIncludedProperties(['id', 'valueObjectHolder'])
+                        .withShallowProperties(['valueObjectHolder'])
+                        .withTypeName(EntityHolder.simpleName)
+                        .build())
+                .registerEntity(EntityDefinitionBuilder
+                        .entityDefinition(ValueObjectHolder.class)
+                        .withIdPropertyName('id')
+                        .withIncludedProperties(['id', 'valueObjects'])
+                        .withShallowProperties(['valueObjects'])
+                        .withTypeName(ValueObjectHolder.simpleName)
+                        .build())
+                .build()
+
+        when:
+        ManagedType ehMapping = javers.getTypeMapping(EntityHolder.class)
+        ManagedType vohMapping = javers.getTypeMapping(ValueObjectHolder.class)
+
+        then:
+        ehMapping.name == EntityHolder.simpleName
+        ehMapping.properties.find { it.shallowReference }?.name == 'valueObjectHolder'
+        vohMapping.name == ValueObjectHolder.simpleName
+        vohMapping.properties.find { it.shallowReference }?.name == 'valueObjects'
     }
 
     @TypeName("ClassWithValue")
@@ -680,5 +855,38 @@ class JaversDiffE2ETest extends AbstractDiffTest {
       changes[0].propertyRemoved
       changes[1].propertyRemoved
       changes[2].propertyRemoved
+    }
+
+    class TestChild {
+        String value
+    }
+
+    class TestParent {
+        Map<String, TestChild> childMap = new HashMap<>();
+    }
+
+    def "Map entry with null value should be treated as no entry while comparing"() {
+        given:
+        def javers = javers().withInitialChanges(false).build()
+        def testParent1 = new TestParent(childMap: ["k": null])
+        def testParent2 = new TestParent(childMap: ["k": new TestChild(value: "v")])
+
+        when:
+        def diff = javers.compare(testParent1, testParent2)
+        def changes = diff.getChangesByType(PropertyChange)
+
+        then:
+        changes.size() == 1
+        changes[0] instanceof MapChange
+        changes[0].entryChanges[0] instanceof EntryAdded
+
+        when:
+        testParent1 = new TestParent(childMap: ["k": null])
+        testParent2 = new TestParent(childMap: [:])
+        diff = javers.compare(testParent1, testParent2)
+        changes = diff.getChangesByType(PropertyChange)
+
+        then:
+        changes.size() == 0
     }
 }
