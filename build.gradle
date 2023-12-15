@@ -10,7 +10,7 @@ buildscript {
     dependencies {
         classpath 'org.owasp:dependency-check-gradle:3.1.2'
         classpath 'com.adarshr:gradle-test-logger-plugin:2.0.0'
-    }
+     }
 }
 
 plugins {
@@ -34,7 +34,7 @@ subprojects {
     apply plugin: 'com.adarshr.test-logger'
 
     project.group = 'org.javers'
-    project.version = scmVersion.version
+    project.version = '7.3.6-DTL'
 
     repositories {
         mavenCentral()
@@ -124,11 +124,23 @@ subprojects {
                 }
             }
         }
+        repositories {
+            maven {
+                def releasesRepoUrl = "https://nexus.datalite.cloud/repository/libs-releases/"
+                def snapshotsRepoUrl = "https://nexus.datalite.cloud/repository/libs-snapshots/"
+                url = version.endsWith('SNAPSHOT') ? snapshotsRepoUrl : releasesRepoUrl
+                credentials {
+                    username project.findProperty('nexusUsername') ?: 'gitlab'
+                    password project.findProperty('nexusPassword') ?: ''
+                }
+                allowInsecureProtocol = true
+            }
+        }
     }
 
-    signing {
-        sign publishing.publications
-    }
+//    signing {
+//        sign publishing.publications
+//    }
     //-- eof maven-publish.publish spell --
 
     test {
