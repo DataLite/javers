@@ -27,7 +27,7 @@ public abstract class CorePropertyChangeAppender<T extends PropertyChange> imple
 
     public static void renderNotParametrizedWarningIfNeeded(Type parameterType, String parameterName, String colType, JaversProperty property){
         if (parameterType == DEFAULT_TYPE_PARAMETER){
-            logger.warn("Unknown {} type in {} property: {}. Defaulting to {}, see {}.{}",
+            logger.debug("Unknown {} type in {} property: {}. Defaulting to {}, see {}.{}",
                     parameterName,
                     colType,
                     property.toString(),
