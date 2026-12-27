@@ -16,6 +16,7 @@ import org.javers.core.metamodel.object.InstanceId;
 import java.io.Serializable;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import static org.javers.common.validation.Validate.*;
 
@@ -36,7 +37,8 @@ public abstract class Change implements Serializable {
 
     private final CommitMetadata commitMetadata; //optional, can't use Optional here, because it isn't Serializable
     private final GlobalId affectedCdoId;
-    private transient Object affectedCdo;  //optional
+    private transient Object affectedCdo;
+    private transient Supplier<Object> snapshotSource;
 
     protected Change(GlobalId affectedCdoId, Optional<Object> affectedCdo) {
         this(affectedCdoId, affectedCdo, Optional.empty());
@@ -72,10 +74,14 @@ public abstract class Change implements Serializable {
      * it could be a new Object, removed Object or a new version of a changed Object.
      * <br/><br/>
      *
-     * <b>Optional</b> - available only for freshly generated diff.
-     * Not available for Changes read from JaversRepository
+     * A fresh diff carries the original object. Repository changes lazily reconstruct
+     * a shallow shadow of the corresponding snapshot. Neither is serialized.
      */
-    public Optional<Object> getAffectedObject() {
+    public synchronized Optional<Object> getAffectedObject() {
+        if (snapshotSource != null) {
+            affectedCdo = snapshotSource.get();
+            snapshotSource = null;
+        }
         return Optional.ofNullable(affectedCdo);
     }
 
@@ -96,9 +102,15 @@ public abstract class Change implements Serializable {
 
     public abstract String prettyPrint(PrettyValuePrinter valuePrinter);
 
-    void setAffectedCdo(Object affectedCdo) {
+    public void setSnapshotSource(Supplier<Object> source) {
+        argumentIsNotNull(source);
+        conditionFulfilled(affectedCdo == null && snapshotSource == null, "affectedCdo already set");
+        snapshotSource = source;
+    }
+
+    public void setAffectedCdo(Object affectedCdo) {
         argumentIsNotNull(affectedCdo);
-        conditionFulfilled(this.affectedCdo == null, "affectedCdo already set");
+        conditionFulfilled(this.affectedCdo == null && snapshotSource == null, "affectedCdo already set");
         this.affectedCdo = affectedCdo;
     }
 

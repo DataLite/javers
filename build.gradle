@@ -21,7 +21,7 @@ plugins {
     id 'base'
 }
 
-version = scmVersion.version
+version = "7.14.2-DTL"
 
 subprojects {
     apply plugin: 'base'
@@ -32,7 +32,7 @@ subprojects {
     apply plugin: 'com.adarshr.test-logger'
 
     project.group = 'org.javers'
-    project.version = project.hasProperty("jitpack") ? rootProject.version : scmVersion.version
+    project.version = rootProject.version
 
     repositories {
         mavenCentral()
@@ -136,9 +136,9 @@ subprojects {
                         }
                     }
                     scm {
-                        connection = 'scm:git:https://github.com/javers/javers.git'
-                        developerConnection = 'scm:git:https://github.com/javers/javers.git'
-                        url = 'https://github.com/javers/javers'
+                        connection = 'scm:git:https://github.com/DataLite/javers.git'
+                        developerConnection = 'scm:git:https://github.com/DataLite/javers.git'
+                        url = 'https://github.com/DataLite/javers'
                     }
                 }
             }
@@ -178,9 +178,9 @@ subprojects {
                         }
                     }
                     scm {
-                        connection = 'scm:git:https://github.com/javers/javers.git'
-                        developerConnection = 'scm:git:https://github.com/javers/javers.git'
-                        url = 'https://github.com/javers/javers'
+                        connection = 'scm:git:https://github.com/DataLite/javers.git'
+                        developerConnection = 'scm:git:https://github.com/DataLite/javers.git'
+                        url = 'https://github.com/DataLite/javers'
                     }
                 }
             }

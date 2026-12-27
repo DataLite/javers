@@ -44,6 +44,19 @@ import static org.javers.core.model.DummyUser.dummyUser
 import static org.javers.repository.jql.QueryBuilder.*
 
 class JaversRepositoryE2ETest extends Specification {
+    def "DataLite repository changes expose the affected snapshot on demand"() {
+        given:
+        javers.commit('author', new SnapshotEntity(id: 1, intProperty: 2))
+        javers.commit('author', new SnapshotEntity(id: 1, intProperty: 3))
+
+        when:
+        def changes = javers.findChanges(byInstanceId(1, SnapshotEntity).build())
+
+        then:
+        changes.collect { it.affectedObject.get().intProperty }.toSet() == [2, 3] as Set
+        changes.every { it.affectedObject.get().is(it.affectedObject.get()) }
+    }
+
     protected JaversRepository repository
     protected Javers javers
     private DateProvider dateProvider

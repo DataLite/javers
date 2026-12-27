@@ -10,6 +10,7 @@ import org.javers.core.diff.DiffFactory;
 import org.javers.core.diff.changetype.ObjectRemoved;
 import org.javers.core.metamodel.object.CdoSnapshot;
 import org.javers.repository.api.SnapshotIdentifier;
+import org.javers.shadow.ShadowFactory;
 
 import java.util.*;
 
@@ -21,7 +22,10 @@ public class SnapshotDiffer {
     private final DiffFactory diffFactory;
     private final CoreConfiguration javersCoreConfiguration;
 
-    public SnapshotDiffer(DiffFactory diffFactory, CoreConfiguration javersCoreConfiguration) {
+    private final ShadowFactory shadowFactory;
+
+    public SnapshotDiffer(DiffFactory diffFactory, CoreConfiguration javersCoreConfiguration, ShadowFactory shadowFactory) {
+        this.shadowFactory = shadowFactory;
         this.diffFactory = diffFactory;
         this.javersCoreConfiguration = javersCoreConfiguration;
     }
@@ -36,6 +40,7 @@ public class SnapshotDiffer {
 
         List<Change> changes = new ArrayList<>();
         for (CdoSnapshot snapshot : snapshots) {
+            int firstChange = changes.size();
             if (snapshot.isInitial()) {
                 changes.addAll(addInitialChanges(snapshot));
             }
@@ -46,6 +51,10 @@ public class SnapshotDiffer {
             if (snapshot.isUpdate()) {
                 CdoSnapshot previousSnapshot = previousSnapshots.get(SnapshotIdentifier.from(snapshot).previous());
                 addChanges(changes, previousSnapshot, snapshot);
+            }
+            // Avoid materializing objects for histories read only for metadata or rendering.
+            for (int i = firstChange; i < changes.size(); i++) {
+                changes.get(i).setSnapshotSource(() -> shadowFactory.createShadow(snapshot));
             }
         }
         return changes;
