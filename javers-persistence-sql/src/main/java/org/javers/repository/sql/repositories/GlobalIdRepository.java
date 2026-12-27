@@ -1,7 +1,7 @@
 package org.javers.repository.sql.repositories;
 
-import com.google.common.cache.Cache;
-import com.google.common.cache.CacheBuilder;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import org.javers.core.json.JsonConverter;
 import org.javers.core.metamodel.object.*;
 import org.javers.repository.sql.SqlRepositoryConfiguration;
@@ -21,7 +21,7 @@ public class GlobalIdRepository extends SchemaNameAware {
     private JsonConverter jsonConverter;
     private final boolean disableCache;
 
-    private Cache<GlobalId, List<Long>> globalIdPkCache = CacheBuilder.newBuilder()
+    private final Cache<GlobalId, List<Long>> globalIdPkCache = Caffeine.newBuilder()
             .maximumSize(1000)
             .build();
 
@@ -42,7 +42,7 @@ public class GlobalIdRepository extends SchemaNameAware {
     }
 
     public int getGlobalIdPkCacheSize() {
-        return (int)globalIdPkCache.size();
+        return globalIdPkCache.asMap().size();
     }
 
     private void putGlobalIdPkInCache(GlobalId globalId, List<Long> pks) {
